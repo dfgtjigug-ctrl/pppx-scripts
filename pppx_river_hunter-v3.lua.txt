@@ -1,201 +1,142 @@
 local ok, err = pcall(function()
-	local P, VIM, VU, RS = game:GetService("Players"), game:GetService("VirtualInputManager"), game:GetService("VirtualUser"), game:GetService("ReplicatedStorage")
-	local LP, pg = P.LocalPlayer, P.LocalPlayer:WaitForChild("PlayerGui")
-	local NAME, BridgePos, SellCF = "PPPX_NAKLA_GY_ALLINONE", Vector3.new(-132, 3.5, 1501), CFrame.new(-17, 7.5, 9)
-	if pg:FindFirstChild(NAME) then pg[NAME]:Destroy() end
+	local Players = game:GetService("Players")
+	local VIM = game:GetService("VirtualInputManager")
 
-	local dir, best = Vector3.new(0, 0, -1), math.huge
-	for _, o in ipairs(workspace:GetDescendants()) do
-		if o:IsA("BasePart") and (o.Material == Enum.Material.Water or (o.Name .. (o.Parent and o.Parent.Name or "")):lower():find("water") or (o.Name .. (o.Parent and o.Parent.Name or "")):lower():find("น้ำ")) then
-			local d = (o.Position - BridgePos).Magnitude
-			if d < best then best, dir = d, Vector3.new(o.Position.X - BridgePos.X, 0, o.Position.Z - BridgePos.Z) end
+	local LP = Players.LocalPlayer
+	local pg = LP:WaitForChild("PlayerGui")
+
+	local running = false
+	local loopId = 0
+
+	local oldGui = pg:FindFirstChild("PPPX_RiverHunter_UI")
+	if oldGui then oldGui:Destroy() end
+
+	local sg = Instance.new("ScreenGui")
+	sg.Name = "PPPX_RiverHunter_UI"
+	sg.ResetOnSpawn = false
+	sg.IgnoreGuiInset = true
+	sg.Parent = pg
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 130, 0, 44)
+	btn.Position = UDim2.new(0.03, 0, 0.25, 0)
+	btn.BackgroundColor3 = Color3.fromRGB(25, 135, 84)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 15
+	btn.Text = "START"
+	btn.Active = true
+	btn.Draggable = true
+	btn.Parent = sg
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = btn
+
+	local function getCenterTap()
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1000, 600)
+		return math.floor(vp.X * 0.5), math.floor(vp.Y * 0.5)
+	end
+
+	local function tapKey(keyCode, holdSec)
+		VIM:SendKeyEvent(true, keyCode, false, game)
+		task.wait(holdSec or (0.075 + math.random() * 0.045))
+		VIM:SendKeyEvent(false, keyCode, false, game)
+	end
+
+	local function pressMouse(down, holdSec)
+		local x, y = getCenterTap()
+		VIM:SendMouseButtonEvent(x, y, 0, down, game, 1)
+		if holdSec then
+			task.wait(holdSec)
+			VIM:SendMouseButtonEvent(x, y, 0, false, game, 1)
 		end
 	end
-	local BridgeCF = CFrame.lookAt(BridgePos, BridgePos + (dir.Magnitude < 0.01 and Vector3.new(0, 0, -1) or dir.Unit) * 10)
 
-	local run, runId, isFull = false, 0, false
-	local sg = Instance.new("ScreenGui", pg)
-	sg.Name, sg.ResetOnSpawn, sg.IgnoreGuiInset, sg.DisplayOrder = NAME, false, true, 999
-
-	local function mk(sz, pos, col, txt, vis)
-		local b = Instance.new("TextButton", sg)
-		b.Size, b.Position, b.BackgroundColor3, b.Text, b.Visible = sz, pos, col, txt, (vis ~= false)
-		b.TextColor3, b.Font, b.TextSize, b.BorderSizePixel, b.Active = Color3.new(1,1,1), Enum.Font.GothamBold, 12, 0, true
-		return b
-	end
-	local bS = mk(UDim2.fromOffset(126, 44), UDim2.new(0.5, -73, 0.14, 0), Color3.fromRGB(26,128,80), "START") bS.Draggable = true
-	local bH = mk(UDim2.fromOffset(40, 44), UDim2.new(0.5, 57, 0.14, 0), Color3.fromRGB(130,46,50), "HIDE")
-	local bO = mk(UDim2.fromOffset(88, 32), UDim2.new(0, 10, 0.2, 0), Color3.fromRGB(20,95,68), "PPPX OPEN", false)
-
-	local function pt(fx, fy) local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1000, 600) return Vector2.new(vp.X * fx, vp.Y * fy) end
-	local function down(p) pcall(function() VIM:SendMouseButtonEvent(p.X, p.Y, 0, true, game, 1) end) end
-	local function up(p) pcall(function() VIM:SendMouseButtonEvent(p.X, p.Y, 0, false, game, 1) end) end
-	local function click(p, h) down(p) task.wait(h or 0.008) up(p) end
-	local function keyE() pcall(function() VIM:SendKeyEvent(true, Enum.KeyCode.E, false, game) task.wait(0.015) VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game) end) end
-	local function keySpace() pcall(function() VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game) task.wait(0.015) VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end) end
-	local function rel()
-		up(pt(0.89, 0.78)) up(pt(0.50, 0.65))
-		pcall(function() VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game) end)
-		pcall(function() VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
-	end
-	local function act(id) return run and id == runId and sg.Parent ~= nil end
-	local function waitS(s, id) local t = 0 while act(id) and t < s do t += task.wait(0.012) end end
-	local function gClick(b)
-		if b and b.Visible then
-			if firesignal then pcall(firesignal, b.MouseButton1Click) pcall(firesignal, b.Activated) end
-			pcall(function() VU:CaptureController() VU:ClickButton1(b.AbsolutePosition + b.AbsoluteSize * 0.5) end)
-		end
-	end
-
-	-- ตรวจจับ UI มินิเกมสู้ปลา / แถบเกจ / ปุ่มกดบนหน้าจอทั้งหมด
-	local function findMiniGameUI()
-		local found = false
-		local targets = {}
-		for _, g in ipairs(pg:GetChildren()) do
-			if g:IsA("ScreenGui") and g.Enabled and g.Name ~= NAME then
-				local gn = g.Name:lower()
-				if gn:find("reel") or gn:find("fish") or gn:find("minigame") or gn:find("fight") or gn:find("tension") or gn:find("bar") or gn:find("ตกปลา") or gn:find("รอก") then
-					found = true
-				end
-				for _, o in ipairs(g:GetDescendants()) do
-					if o:IsA("GuiObject") and o.Visible then
-						local on = (o.Name .. " " .. (o:IsA("TextButton") and o.Text or "")):lower()
-						if on:find("reel") or on:find("catch") or on:find("pull") or on:find("cast") or on:find("tension") or on:find("bar") or on:find("หมุน") or on:find("ดึง") or on:find("วัด") or on:find("ตกปลา") then
-							found = true
-							if o:IsA("GuiButton") then table.insert(targets, o) end
+	local function hasMinigameOpen()
+		for _, gui in ipairs(pg:GetChildren()) do
+			if gui:IsA("ScreenGui") and gui.Name ~= "PPPX_RiverHunter_UI" and gui.Enabled then
+				for _, obj in ipairs(gui:GetDescendants()) do
+					if obj:IsA("GuiObject") and obj.Visible then
+						local n = string.lower(obj.Name)
+						local t = ""
+						if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+							t = string.lower(obj.Text or "")
+						end
+						if n:find("reel") or n:find("fish") or n:find("bar") or n:find("tension")
+							or t:find("reel") or t:find("pull") or t:find("ดึง") or t:find("รอก") then
+							return true
 						end
 					end
 				end
 			end
 		end
-		return found, targets
+		return false
 	end
 
-	-- ระบบมินิเกมครบทุกรูปแบบ:
-	-- 1) วัดเบ็ด + กดปุ่ม/คีย์เมื่อปลาติด
-	-- 2) หมุนรอกเร็วโซนเขียว-เหลืองสลับผ่อนเลี้ยงไม่ให้ค้างแถบแดง
-	-- 3) กดปุ่ม UI มินิเกมที่ปรากฏบนหน้าจอ (ถ้ามี) + ยิง Remote มินิเกม/ดึงปลาสำรอง
-	-- 4) ปิดจังหวะดึงปลาขึ้นฝั่งให้ครบจบตัว
-	local function runMiniGame(id)
-		local rPt = pt(0.89, 0.78)
-		click(rPt, 0.015)
-		keyE()
-		local hasUI, uiBtns = findMiniGameUI()
-		if hasUI and #uiBtns > 0 then
-			for _, btn in ipairs(uiBtns) do gClick(btn) end
-		end
-		waitS(0.03, id)
+	local function castRod()
+		tapKey(Enum.KeyCode.One, 0.08)
+		task.wait(0.3 + math.random() * 0.12)
+		pressMouse(true, 0.32 + math.random() * 0.2)
+		task.wait(0.85 + math.random() * 0.3)
+	end
 
-		-- รอบเลี้ยงเกจโซนเขียว-เหลืองสลับผ่อนป้องกันแถบแดง
-		for _ = 1, 9 do
-			if not act(id) or isFull then break end
-			for _ = 1, 11 do
-				if not act(id) or isFull then break end
-				down(rPt) task.wait(0.008) up(rPt) task.wait(0.006)
+	local function hookFish(id)
+		local t0 = tick()
+		while running and id == loopId and (tick() - t0) < 13 do
+			if hasMinigameOpen() then
+				return true
 			end
-			if not act(id) or isFull then break end
-			local _, curBtns = findMiniGameUI()
-			if #curBtns > 0 then
-				for _, btn in ipairs(curBtns) do gClick(btn) end
+			tapKey(Enum.KeyCode.E, 0.08)
+			task.wait(0.5 + math.random() * 0.3)
+			if hasMinigameOpen() then
+				return true
 			end
-			waitS(0.055, id)
 		end
+		return false
+	end
 
-		-- จังหวะดึงขึ้น / กดปิดมินิเกม
-		keyE()
-		keySpace()
-		for _ = 1, 16 do
-			if not act(id) or isFull then break end
-			click(rPt, 0.008)
-			task.wait(0.008)
+	local function reelFish(id)
+		local t0 = tick()
+		while running and id == loopId and (tick() - t0) < 15 do
+			-- ดึงสั้นสลับผ่อนสม่ำเสมอ เลี้ยงแถบไม่ให้ขึ้นแดงไวเกินไป
+			pressMouse(true, 0.24 + math.random() * 0.12)
+			task.wait(0.2 + math.random() * 0.1)
 		end
+		task.wait(0.45 + math.random() * 0.25)
+	end
 
-		-- เผื่อเกมมี Remote เกี่ยวกับมินิเกม/ตกปลา/ดึงปลาที่เรียกได้โดยไม่กระทบการขาย
-		for _, r in ipairs(RS:GetDescendants()) do
-			if r:IsA("RemoteEvent") then
-				local rn = r.Name:lower()
-				if (rn:find("reel") or rn:find("catch") or rn:find("pull") or rn:find("minigame") or rn:find("fish")) and not rn:find("sell") then
-					pcall(function() r:FireServer() r:FireServer(true) r:FireServer(100) end)
+	local function runCycle(id)
+		castRod()
+		if not running or id ~= loopId then return end
+		if hookFish(id) then
+			reelFish(id)
+		end
+	end
+
+	btn.MouseButton1Click:Connect(function()
+		running = not running
+		if running then
+			loopId += 1
+			local currentId = loopId
+			btn.Text = "STOP"
+			btn.BackgroundColor3 = Color3.fromRGB(220, 53, 69)
+
+			task.spawn(function()
+				while running and currentId == loopId do
+					runCycle(currentId)
+					task.wait(0.45 + math.random() * 0.35)
 				end
-			end
-		end
-	end
-
-	local function tp(cf, faceW)
-		local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-		if not hrp or not cf then return end
-		hrp.AssemblyLinearVelocity = Vector3.zero
-		if faceW then
-			local f = BridgeCF.LookVector
-			hrp.CFrame = CFrame.lookAt(cf.Position, cf.Position + Vector3.new(f.X, 0, f.Z))
-			if workspace.CurrentCamera then workspace.CurrentCamera.CFrame = CFrame.lookAt(cf.Position + Vector3.new(0,4,0) - f*8, cf.Position + f*12) end
-		else hrp.CFrame = cf end
-	end
-
-	local function prep()
-		local c, bp = LP.Character, LP:FindFirstChild("Backpack")
-		local h = c and c:FindFirstChildOfClass("Humanoid")
-		if c and h and not c:FindFirstChildOfClass("Tool") and bp then
-			for _, it in ipairs(bp:GetChildren()) do if it:IsA("Tool") and not it.Name:find("ปลา") then pcall(function() h:EquipTool(it) end) task.wait(0.08) break end end
-		end
-		local hrp = c and c:FindFirstChild("HumanoidRootPart")
-		if hrp then local f = BridgeCF.LookVector hrp.CFrame = CFrame.lookAt(hrp.Position, hrp.Position + Vector3.new(f.X, 0, f.Z)) end
-		local tool = c and c:FindFirstChildOfClass("Tool")
-		if tool then pcall(function() tool:Activate() end) end
-	end
-
-	local function sellRet(id)
-		rel() if not act(id) then return end
-		tp(SellCF, false) waitS(0.4, id)
-		for _, o in ipairs(pg:GetDescendants()) do if o:IsA("GuiButton") and o.Visible and not o:IsDescendantOf(sg) then local tx = o:IsA("TextButton") and o.Text or o.Name if (tx:find("ขายปลา") or tx:find("ขาย")) and not tx:find("ขายทั้งหมด") then gClick(o) end end end
-		if fireproximityprompt then for _, pr in ipairs(workspace:GetDescendants()) do if pr:IsA("ProximityPrompt") and ((pr.ActionText .. pr.ObjectText .. pr.Parent.Name):lower():find("ขาย") or (pr.ActionText .. pr.ObjectText .. pr.Parent.Name):lower():find("sell")) then pcall(fireproximityprompt, pr) end end end
-		waitS(0.4, id)
-		local sold = false
-		for _, o in ipairs(pg:GetDescendants()) do if o:IsA("GuiButton") and o.Visible and not o:IsDescendantOf(sg) then local tx = o:IsA("TextButton") and o.Text or o.Name if tx:find("ขายทั้งหมด") or tx:lower():find("sell all") then gClick(o) sold = true end end end
-		if not sold then for _, r in ipairs(RS:GetDescendants()) do if (r:IsA("RemoteEvent") or r:IsA("RemoteFunction")) and (r.Name:lower():find("sell") or r.Name:find("ขาย")) then pcall(function() if r:IsA("RemoteEvent") then r:FireServer("All") r:FireServer() else r:InvokeServer("All") end end) end end end
-		waitS(0.35, id)
-		for _, g in ipairs(pg:GetChildren()) do if g:IsA("ScreenGui") and g.Enabled and g.Name ~= NAME then for _, o in ipairs(g:GetDescendants()) do if o:IsA("GuiButton") and o.Visible and (o.Name:lower():find("close") or (o:IsA("TextButton") and o.Text == "X")) then gClick(o) end end end end
-		waitS(0.25, id) isFull = false tp(BridgeCF, true)
-	end
-
-	task.spawn(function()
-		while task.wait(0.25) do
-			if run then
-				local f = false
-				for _, g in ipairs(pg:GetChildren()) do
-					if g:IsA("ScreenGui") and g.Enabled and g.Name ~= NAME then
-						for _, o in ipairs(g:GetDescendants()) do
-							if o:IsA("TextLabel") and o.Visible and o.Text ~= "" then
-								local a, b = o.Text:match("(%d+)%s*/%s*(%d+)")
-								if o.Text:find("เต็ม") or o.Text:lower():find("full") or (a and b and tonumber(a) >= tonumber(b) and tonumber(b) > 0) then f = true break end
-							end
-						end
-					end
-					if f then break end
-				end
-				isFull = f
-			end
+			end)
+		else
+			loopId += 1
+			btn.Text = "START"
+			btn.BackgroundColor3 = Color3.fromRGB(25, 135, 84)
 		end
 	end)
-
-	bS.MouseButton1Click:Connect(function()
-		run = not run runId += 1 local id = runId
-		if not run then rel() bS.Text, bS.BackgroundColor3 = "START", Color3.fromRGB(26,128,80) return end
-		rel() bS.Text, bS.BackgroundColor3 = "STOP", Color3.fromRGB(150,50,55) tp(BridgeCF, true)
-		task.spawn(function()
-			while act(id) do
-				if isFull then sellRet(id) if not act(id) then break end end
-				prep() click(pt(0.50, 0.65), 0.4) waitS(1.8, id)
-				if not act(id) then break end
-				if isFull then sellRet(id) continue end
-				runMiniGame(id)
-				if isFull then sellRet(id) end
-			end
-			rel()
-		end)
-	end)
-
-	bH.MouseButton1Click:Connect(function() bS.Visible, bH.Visible, bO.Visible = false, false, true end)
-	bO.MouseButton1Click:Connect(function() bS.Visible, bH.Visible, bO.Visible = true, true, false end)
 end)
-if not ok then warn("PPPX GY ALLINONE ERROR: " .. tostring(err)) end
+
+if not ok then
+	warn("PPPX River Hunter Error: ", err)
+end
