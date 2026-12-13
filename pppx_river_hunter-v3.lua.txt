@@ -1,11 +1,11 @@
--- PPPX NAKLA V2 - นักล่าแห่งสายน้ำ (UI ภาษาไทย - โยนทันที / วัด / หมุน / จับแล้วโยนใหม่)
+-- PPPX NAKLA V2 - นักล่าแห่งสายน้ำ (BITE SPIN BURST + MINIGAME - TH UI - ALL IN ONE)
 local ok, err = pcall(function()
 	local Players = game:GetService("Players")
 	local VIM = game:GetService("VirtualInputManager")
 	local lp = Players.LocalPlayer
 	local pg = lp:WaitForChild("PlayerGui")
 
-	local GUI_NAME = "PPPX_NAKLA_V2_TH_UI"
+	local GUI_NAME = "PPPX_NAKLA_V2_BITE_SPIN_TH"
 	if pg:FindFirstChild(GUI_NAME) then
 		pg[GUI_NAME]:Destroy()
 	end
@@ -19,14 +19,13 @@ local ok, err = pcall(function()
 
 	local running = false
 	local runId = 0
-	local lastPt = Vector2.new(800, 450)
-	local fastMode = true
+	local lastPt = Vector2.new(300, 500)
 
-	-- UI ภาษาไทย: ปุ่มเริ่ม/หยุด + ปุ่มซ่อนแยกอิสระ + ปุ่มเปิดคืน
+	-- UI ภาษาไทย: เริ่ม/หยุด + ซ่อนแยกอิสระ + เปิด PPPX
 	local bS = Instance.new("TextButton")
 	bS.Name = "StartStopBtnTH"
-	bS.Size = UDim2.fromOffset(126, 44)
-	bS.Position = UDim2.new(0.5, -73, 0.14, 0)
+	bS.Size = UDim2.fromOffset(124, 42)
+	bS.Position = UDim2.new(0.5, -72, 0.12, 0)
 	bS.BackgroundColor3 = Color3.fromRGB(26, 128, 80)
 	bS.Text = "เริ่ม"
 	bS.TextColor3 = Color3.new(1, 1, 1)
@@ -40,8 +39,8 @@ local ok, err = pcall(function()
 
 	local bH = Instance.new("TextButton")
 	bH.Name = "HideBtnTH"
-	bH.Size = UDim2.fromOffset(44, 44)
-	bH.Position = UDim2.new(0.5, 57, 0.14, 0)
+	bH.Size = UDim2.fromOffset(42, 42)
+	bH.Position = UDim2.new(0.5, 56, 0.12, 0)
 	bH.BackgroundColor3 = Color3.fromRGB(130, 46, 50)
 	bH.Text = "ซ่อน"
 	bH.TextColor3 = Color3.new(1, 1, 1)
@@ -55,7 +54,7 @@ local ok, err = pcall(function()
 	local bO = Instance.new("TextButton")
 	bO.Name = "OpenBtnTH"
 	bO.Size = UDim2.fromOffset(96, 34)
-	bO.Position = UDim2.new(0, 10, 0.2, 0)
+	bO.Position = UDim2.new(0, 10, 0.18, 0)
 	bO.BackgroundColor3 = Color3.fromRGB(20, 95, 68)
 	bO.Text = "เปิด PPPX"
 	bO.TextColor3 = Color3.new(1, 1, 1)
@@ -68,6 +67,20 @@ local ok, err = pcall(function()
 
 	local function active(id)
 		return running and (id == runId) and (sg.Parent ~= nil)
+	end
+
+	local function isShown(obj)
+		local cur = obj
+		while cur and cur ~= pg do
+			if cur:IsA("GuiObject") and not cur.Visible then
+				return false
+			end
+			if cur:IsA("LayerCollector") and not cur.Enabled then
+				return false
+			end
+			cur = cur.Parent
+		end
+		return true
 	end
 
 	local function getPt(rx, ry)
@@ -83,13 +96,13 @@ local ok, err = pcall(function()
 		end)
 	end
 
-	local function tapScreen(pt, holdSec)
+	local function tapPt(pt, holdSec)
 		local target = pt or lastPt
 		lastPt = target
 		pcall(function()
 			VIM:SendMouseButtonEvent(target.X, target.Y, 0, true, game, 1)
 		end)
-		task.wait(holdSec or 0.02)
+		task.wait(holdSec or 0.014)
 		pcall(function()
 			VIM:SendMouseButtonEvent(target.X, target.Y, 0, false, game, 1)
 		end)
@@ -98,19 +111,20 @@ local ok, err = pcall(function()
 	local function tapE()
 		pcall(function()
 			VIM:SendKeyEvent(true, Enum.KeyCode.E, false, game)
-			task.wait(0.02)
+			task.wait(0.018)
 			VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game)
 		end)
 	end
 
-	local function findSpecificButton(words)
-		local guiCount = 0
+	-- ค้นหาปุ่มเฉพาะจุดแบบจำกัดขอบเขต ไม่สแกนกวาดทั้งหน้าจอซ้ำๆ
+	local function findButtonByWords(words)
+		local count = 0
 		for _, obj in ipairs(pg:GetDescendants()) do
-			guiCount += 1
-			if guiCount > 450 then break end
-			if not obj:IsDescendantOf(sg) and obj:IsA("GuiButton") and obj.Visible then
+			count += 1
+			if count > 380 then break end
+			if not obj:IsDescendantOf(sg) and obj:IsA("GuiButton") and isShown(obj) then
 				local sz = obj.AbsoluteSize
-				if sz.X >= 14 and sz.Y >= 14 then
+				if sz.X >= 16 and sz.Y >= 16 then
 					local n = string.lower(obj.Name)
 					local t = ""
 					if obj:IsA("TextButton") then
@@ -134,83 +148,88 @@ local ok, err = pcall(function()
 	-- 1. โยนเบ็ดทันทีเมื่อเริ่ม + โยนใหม่ทันที
 	local function castRodNow(id)
 		if not active(id) then return end
-		local _, castPt = findSpecificButton({ "cast", "throw", "โยน", "ตกปลา" })
-		local primaryPt = castPt or getPt(0.89, 0.78)
-		local altPt = getPt(0.50, 0.65)
-
-		tapScreen(primaryPt, 0.12)
-		if not active(id) then return end
-		if not castPt then
-			tapScreen(altPt, 0.08)
+		local _, castPt = findButtonByWords({ "cast", "throw", "โยน", "ตกปลา" })
+		if castPt then
+			tapPt(castPt, 0.12)
+			return
 		end
+		tapPt(getPt(0.50, 0.65), 0.12)
 	end
 
-	-- 2. ตรวจจับเวลาปลากินเบ็ด
+	-- 2. Auto Bite: ตรวจจับตอนปลากิน (มีปุ่มวัด/ปุ่มหมุนโผล่ หรือครบจังหวะรอ)
 	local function waitForBite(id, maxWait)
 		local elapsed = 0
 		local limit = maxWait or 4.5
 		while active(id) and elapsed < limit do
-			local hookBtn = findSpecificButton({ "hook", "strike", "วัด", "เกี่ยว", "ดึงขึ้น", "bite", "กิน" })
-			local reelBtn = findSpecificButton({ "หมุน", "reel", "spin", "pull", "รอก" })
+			local hookBtn = findButtonByWords({ "hook", "strike", "วัด", "เกี่ยว", "ดึงขึ้น", "bite", "กิน" })
+			local reelBtn = findButtonByWords({ "หมุน", "reel", "spin", "pull", "รอก" })
 			if hookBtn or reelBtn then
 				return true
 			end
-			elapsed += task.wait(0.05)
+			elapsed += task.wait(0.04)
 		end
 		return active(id)
 	end
 
-	-- 3. เกี่ยวปลา/วัดเบ็ดอัตโนมัติ
-	local function autoHookFish(id)
+	-- 3. Auto Hook + หมุนรัวทันทีตอนปลากินไม่ให้หลุด
+	local function autoHookAndSpinNow(id)
 		if not active(id) then return end
-		local _, hookPt = findSpecificButton({ "hook", "strike", "วัด", "เกี่ยว", "ยกคัน", "ดึงขึ้น" })
-		local targetPt = hookPt or getPt(0.89, 0.78)
+		local _, hookPt = findButtonByWords({ "hook", "strike", "วัด", "เกี่ยว", "ยกคัน", "ดึงขึ้น" })
+		local _, reelPt = findButtonByWords({ "หมุน", "reel", "spin", "pull", "รอก" })
+		local targetPt = reelPt or hookPt or getPt(0.18, 0.80)
 
-		tapScreen(targetPt, 0.025)
+		tapPt(targetPt, 0.018)
 		tapE()
-		task.wait(0.04)
-		if active(id) then
-			tapScreen(targetPt, 0.02)
-			tapE()
+
+		-- หมุนรัวทันทีช่วงปลากินติดเบ็ด
+		for i = 1, 14 do
+			if not active(id) then break end
+			local _, curReelPt = findButtonByWords({ "หมุน", "reel", "spin", "pull", "รอก" })
+			tapPt(curReelPt or targetPt, 0.012)
+			if i == 5 then
+				tapE()
+			end
+			task.wait(0.012)
 		end
 	end
 
-	-- 4 & 5. หมุนรอกตามจังหวะและควบคุมมินิเกม
+	-- 4 & 5. Auto Reel + Auto Minigame: หมุนต่อเนื่องตอนปลากินและช่วงมินิเกม
 	local function runReelAndMinigame(id)
 		local startClock = os.clock()
 		local phaseLimit = 28
 
 		while active(id) and (os.clock() - startClock) < phaseLimit do
-			local _, reelPt = findSpecificButton({ "หมุน", "reel", "spin", "pull", "รอก" })
-			local targetPt = reelPt or getPt(0.89, 0.78)
+			local reelBtn, reelPt = findButtonByWords({ "หมุน", "reel", "spin", "pull", "รอก" })
+			local targetPt = reelPt or getPt(0.18, 0.80)
 
-			for _ = 1, 8 do
+			-- รอบหมุนไวต่อเนื่องตอนปลากิน/สู้ปลา
+			for _ = 1, 10 do
 				if not active(id) then break end
-				tapScreen(targetPt, 0.014)
-				task.wait(fastMode and 0.014 or 0.032)
+				tapPt(targetPt, 0.012)
+				task.wait(0.012)
 			end
 			if not active(id) then break end
-			task.wait(0.05)
+			task.wait(0.03)
 
-			local stillSpinning = findSpecificButton({ "หมุน", "reel", "spin", "pull", "รอก" })
-			if not stillSpinning and (os.clock() - startClock) > 1.2 then
+			-- Auto Catch: ถ้าปุ่มหมุนหายไปแล้วหลังผ่านช่วงแรก ถือว่าดึงสำเร็จ/จบรอบ
+			if not reelBtn and (os.clock() - startClock) > 1.5 then
 				break
 			end
 		end
 	end
 
-	-- 6. ตรวจจับเมื่อจับปลาสำเร็จและเตรียมโยนใหม่ทันที
-	local function handleAutoCatch(id)
+	-- 6. Auto Catch + Auto Recast: เคลียร์รับปลาแล้วโยนเบ็ดใหม่ทันที
+	local function handleCatchAndRecast(id)
 		if not active(id) then return end
 		tapE()
-		local _, claimPt = findSpecificButton({ "claim", "ok", "confirm", "รับ", "ตกลง", "ยืนยัน", "เก็บ" })
+		local _, claimPt = findButtonByWords({ "claim", "ok", "confirm", "รับ", "ตกลง", "ยืนยัน", "เก็บ" })
 		if claimPt then
-			tapScreen(claimPt, 0.03)
+			tapPt(claimPt, 0.025)
 		end
-		task.wait(0.12)
+		task.wait(0.08)
 	end
 
-	local function startMainLoop(id)
+	local function mainLoop(id)
 		while active(id) do
 			castRodNow(id)
 			if not active(id) then break end
@@ -218,13 +237,13 @@ local ok, err = pcall(function()
 			waitForBite(id, 4.5)
 			if not active(id) then break end
 
-			autoHookFish(id)
+			autoHookAndSpinNow(id)
 			if not active(id) then break end
 
 			runReelAndMinigame(id)
 			if not active(id) then break end
 
-			handleAutoCatch(id)
+			handleCatchAndRecast(id)
 		end
 		releaseAll()
 	end
@@ -246,7 +265,7 @@ local ok, err = pcall(function()
 		bS.BackgroundColor3 = Color3.fromRGB(150, 50, 55)
 
 		task.spawn(function()
-			startMainLoop(myId)
+			mainLoop(myId)
 			if myId == runId then
 				running = false
 				releaseAll()
@@ -271,5 +290,5 @@ local ok, err = pcall(function()
 end)
 
 if not ok then
-	warn("PPPX NAKLA V2 TH UI ERROR: " .. tostring(err))
+	warn("PPPX NAKLA V2 BITE SPIN TH ERROR: " .. tostring(err))
 end
