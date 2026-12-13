@@ -1,286 +1,98 @@
--- PPPX NAKLA - นักล่าแห่งสายน้ำ (TUNED MOBILE FISHING + MINIGAME ASSIST)
-local success, err = pcall(function()
+-- PPPX NAKLA V2 - นักล่าแห่งสายน้ำ (UI ภาษาไทย - โยนทันที / วัด / หมุน / จับแล้วโยนใหม่)
+local ok, err = pcall(function()
 	local Players = game:GetService("Players")
 	local VIM = game:GetService("VirtualInputManager")
+	local lp = Players.LocalPlayer
+	local pg = lp:WaitForChild("PlayerGui")
 
-	local player = Players.LocalPlayer
-	local playerGui = player:WaitForChild("PlayerGui")
-
-	local GUI_NAME = "PPPX_NAKLA_COMPLETE_TUNED"
-	local oldGui = playerGui:FindFirstChild(GUI_NAME)
-	if oldGui then oldGui:Destroy() end
-
-	------------------------------------------------------------
-	-- SETTINGS
-	------------------------------------------------------------
-	local CFG = {
-		ScanInterval = 0.45,
-		CastWait = 3.2, -- ปรับเพิ่ม/ลดได้ตามจังหวะรอนิ่งตกน้ำดิน
-		ClickHold = 0.022,
-		ReelHold = 0.014,
-		ShakeCount = 4,
-		ShakeGap = 0.14,
-
-		AutoCast = false,
-		AutoHook = false,
-		AutoE = true,
-		AutoReel = true,
-		AutoShake = false,
-
-		CastWords = {"cast", "throw", "โยน", "ตกปลา"},
-		HookWords = {"hook", "strike", "วัด", "เกี่ยว", "ยกคัน", "ดึงขึ้น"},
-		ReelWords = {"หมุน", "reel", "spin", "pull", "รอก"},
-		ShakeWords = {"shake", "jig", "twitch", "กระตุก"},
-	}
-
-	------------------------------------------------------------
-	-- GUI HELPERS
-	------------------------------------------------------------
-	local gui = Instance.new("ScreenGui")
-	gui.Name = GUI_NAME
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.DisplayOrder = 999
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Parent = playerGui
-
-	local panel = Instance.new("Frame")
-	panel.Name = "MainPanel"
-	panel.Size = UDim2.fromOffset(270, 300)
-	panel.Position = UDim2.new(0.5, -135, 0.12, 0)
-	panel.BackgroundColor3 = Color3.fromRGB(17, 20, 27)
-	panel.BorderSizePixel = 0
-	panel.Active = true
-	panel.Draggable = true
-	panel.Parent = gui
-
-	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 12)
-
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(65, 85, 105)
-	stroke.Thickness = 1
-	stroke.Parent = panel
-
-	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, -16, 0, 30)
-	title.Position = UDim2.fromOffset(8, 5)
-	title.BackgroundTransparency = 1
-	title.Text = "PPPX  |  NAKLA"
-	title.TextColor3 = Color3.fromRGB(235, 245, 255)
-	title.Font = Enum.Font.GothamBold
-	title.TextSize = 16
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Parent = panel
-
-	local subtitle = Instance.new("TextLabel")
-	subtitle.Size = UDim2.new(1, -16, 0, 18)
-	subtitle.Position = UDim2.fromOffset(8, 32)
-	subtitle.BackgroundTransparency = 1
-	subtitle.Text = "นักล่าแห่งสายน้ำ • BOTTOM + REEL ASSIST"
-	subtitle.TextColor3 = Color3.fromRGB(145, 165, 185)
-	subtitle.Font = Enum.Font.Gotham
-	subtitle.TextSize = 10
-	subtitle.TextXAlignment = Enum.TextXAlignment.Left
-	subtitle.Parent = panel
-
-	local status = Instance.new("TextLabel")
-	status.Size = UDim2.new(1, -16, 0, 25)
-	status.Position = UDim2.fromOffset(8, 54)
-	status.BackgroundColor3 = Color3.fromRGB(30, 38, 48)
-	status.Text = "STATUS: READY"
-	status.TextColor3 = Color3.fromRGB(110, 220, 160)
-	status.Font = Enum.Font.GothamBold
-	status.TextSize = 10
-	status.BorderSizePixel = 0
-	status.Parent = panel
-	Instance.new("UICorner", status).CornerRadius = UDim.new(0, 6)
-
-	local function makeButton(name, text, x, y, w, h, color)
-		local b = Instance.new("TextButton")
-		b.Name = name
-		b.Size = UDim2.fromOffset(w, h)
-		b.Position = UDim2.fromOffset(x, y)
-		b.BackgroundColor3 = color
-		b.Text = text
-		b.TextColor3 = Color3.new(1, 1, 1)
-		b.Font = Enum.Font.GothamBold
-		b.TextSize = 11
-		b.BorderSizePixel = 0
-		b.AutoButtonColor = true
-		b.Parent = panel
-		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
-		return b
+	local GUI_NAME = "PPPX_NAKLA_V2_TH_UI"
+	if pg:FindFirstChild(GUI_NAME) then
+		pg[GUI_NAME]:Destroy()
 	end
 
-	local startBtn = makeButton("Start", "START", 8, 86, 120, 34, Color3.fromRGB(25, 125, 75))
-	local hideBtn = makeButton("Hide", "HIDE", 136, 86, 60, 34, Color3.fromRGB(110, 55, 60))
-	local closeBtn = makeButton("Close", "CLOSE", 204, 86, 58, 34, Color3.fromRGB(65, 70, 82))
+	local sg = Instance.new("ScreenGui")
+	sg.Name = GUI_NAME
+	sg.ResetOnSpawn = false
+	sg.IgnoreGuiInset = true
+	sg.DisplayOrder = 999
+	sg.Parent = pg
 
-	local function toggleButton(name, text, x, y, enabled, callback)
-		local b = makeButton(name, text, x, y, 124, 29,
-			enabled and Color3.fromRGB(25, 115, 75) or Color3.fromRGB(55, 62, 75))
-		local state = enabled
-		local function render()
-			b.Text = text .. (state and ": ON" or ": OFF")
-			b.BackgroundColor3 = state and Color3.fromRGB(25, 115, 75)
-				or Color3.fromRGB(55, 62, 75)
-		end
-		render()
-		b.MouseButton1Click:Connect(function()
-			state = not state
-			callback(state)
-			render()
-		end)
-		return b
-	end
-
-	toggleButton("AutoReel", "AUTO REEL", 8, 128, CFG.AutoReel, function(v) CFG.AutoReel = v end)
-	toggleButton("AutoCast", "AUTO CAST", 138, 128, CFG.AutoCast, function(v) CFG.AutoCast = v end)
-	toggleButton("AutoHook", "AUTO HOOK", 8, 163, CFG.AutoHook, function(v) CFG.AutoHook = v end)
-	toggleButton("AutoE", "AUTO E", 138, 163, CFG.AutoE, function(v) CFG.AutoE = v end)
-	toggleButton("Shake", "AUTO SHAKE", 8, 198, CFG.AutoShake, function(v) CFG.AutoShake = v end)
-
-	local speedBtn = makeButton("Speed", "REEL SPEED: NORMAL", 138, 198, 124, 29,
-		Color3.fromRGB(65, 75, 100))
-
-	local manualReel = makeButton("ManualReel", "REEL NOW", 8, 233, 124, 29,
-		Color3.fromRGB(35, 95, 135))
-	local manualE = makeButton("ManualE", "TAP E", 138, 233, 124, 29,
-		Color3.fromRGB(75, 80, 100))
-
-	local note = Instance.new("TextLabel")
-	note.Size = UDim2.new(1, -16, 0, 28)
-	note.Position = UDim2.fromOffset(8, 267)
-	note.BackgroundTransparency = 1
-	note.Text = "X / ตัดสาย = MANUAL ONLY"
-	note.TextColor3 = Color3.fromRGB(245, 190, 100)
-	note.Font = Enum.Font.Gotham
-	note.TextSize = 10
-	note.Parent = panel
-
-	local openBtn = Instance.new("TextButton")
-	openBtn.Name = "OpenPPPX"
-	openBtn.Size = UDim2.fromOffset(100, 34)
-	openBtn.Position = UDim2.new(0, 10, 0.22, 0)
-	openBtn.BackgroundColor3 = Color3.fromRGB(20, 95, 70)
-	openBtn.Text = "PPPX OPEN"
-	openBtn.TextColor3 = Color3.new(1, 1, 1)
-	openBtn.Font = Enum.Font.GothamBold
-	openBtn.TextSize = 11
-	openBtn.Visible = false
-	openBtn.Parent = gui
-	Instance.new("UICorner", openBtn).CornerRadius = UDim.new(0, 8)
-
-	------------------------------------------------------------
-	-- RUNTIME STATE
-	------------------------------------------------------------
 	local running = false
-	local runToken = 0
-	local lastScan = 0
-	local cachedButtons = {}
-	local lastPoint = Vector2.new(500, 350)
-	local speedMode = 2
-	local speeds = {
-		[1] = {name = "SLOW", interval = 0.080},
-		[2] = {name = "NORMAL", interval = 0.050},
-		[3] = {name = "FAST", interval = 0.028},
-		[4] = {name = "TURBO", interval = 0.014},
-	}
+	local runId = 0
+	local lastPt = Vector2.new(800, 450)
+	local fastMode = true
 
-	local function alive(token)
-		return running and token == runToken and gui.Parent ~= nil
+	-- UI ภาษาไทย: ปุ่มเริ่ม/หยุด + ปุ่มซ่อนแยกอิสระ + ปุ่มเปิดคืน
+	local bS = Instance.new("TextButton")
+	bS.Name = "StartStopBtnTH"
+	bS.Size = UDim2.fromOffset(126, 44)
+	bS.Position = UDim2.new(0.5, -73, 0.14, 0)
+	bS.BackgroundColor3 = Color3.fromRGB(26, 128, 80)
+	bS.Text = "เริ่ม"
+	bS.TextColor3 = Color3.new(1, 1, 1)
+	bS.Font = Enum.Font.GothamBold
+	bS.TextSize = 15
+	bS.BorderSizePixel = 0
+	bS.Active = true
+	bS.Draggable = true
+	bS.Parent = sg
+	Instance.new("UICorner", bS).CornerRadius = UDim.new(0, 8)
+
+	local bH = Instance.new("TextButton")
+	bH.Name = "HideBtnTH"
+	bH.Size = UDim2.fromOffset(44, 44)
+	bH.Position = UDim2.new(0.5, 57, 0.14, 0)
+	bH.BackgroundColor3 = Color3.fromRGB(130, 46, 50)
+	bH.Text = "ซ่อน"
+	bH.TextColor3 = Color3.new(1, 1, 1)
+	bH.Font = Enum.Font.GothamBold
+	bH.TextSize = 12
+	bH.BorderSizePixel = 0
+	bH.Active = true
+	bH.Parent = sg
+	Instance.new("UICorner", bH).CornerRadius = UDim.new(0, 8)
+
+	local bO = Instance.new("TextButton")
+	bO.Name = "OpenBtnTH"
+	bO.Size = UDim2.fromOffset(96, 34)
+	bO.Position = UDim2.new(0, 10, 0.2, 0)
+	bO.BackgroundColor3 = Color3.fromRGB(20, 95, 68)
+	bO.Text = "เปิด PPPX"
+	bO.TextColor3 = Color3.new(1, 1, 1)
+	bO.Font = Enum.Font.GothamBold
+	bO.TextSize = 12
+	bO.Visible = false
+	bO.Active = true
+	bO.Parent = sg
+	Instance.new("UICorner", bO).CornerRadius = UDim.new(0, 8)
+
+	local function active(id)
+		return running and (id == runId) and (sg.Parent ~= nil)
 	end
 
-	------------------------------------------------------------
-	-- GUI SCANNER (THROTTLED)
-	------------------------------------------------------------
-	local function isVisible(obj)
-		local p = obj
-		while p and p ~= playerGui do
-			if p:IsA("GuiObject") and not p.Visible then return false end
-			if p:IsA("LayerCollector") and not p.Enabled then return false end
-			p = p.Parent
-		end
-		return true
+	local function getPt(rx, ry)
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1000, 600)
+		return Vector2.new(vp.X * rx, vp.Y * ry)
 	end
 
-	local function scan(force)
-		local now = os.clock()
-		if not force and now - lastScan < CFG.ScanInterval then return end
-		lastScan = now
-
-		local list = {}
-		for _, obj in ipairs(playerGui:GetDescendants()) do
-			if obj:IsDescendantOf(gui) then
-				continue
-			end
-			if not obj:IsA("GuiButton") or not isVisible(obj) then
-				continue
-			end
-			local size = obj.AbsoluteSize
-			if size.X < 10 or size.Y < 10 then
-				continue
-			end
-
-			local text = ""
-			if obj:IsA("TextButton") then
-				text = obj.Text
-			else
-				local label = obj:FindFirstChildWhichIsA("TextLabel", true)
-				if label then text = label.Text end
-			end
-
-			table.insert(list, {
-				object = obj,
-				name = string.lower(obj.Name),
-				text = string.lower(text),
-				pos = obj.AbsolutePosition + obj.AbsoluteSize * 0.5
-			})
-		end
-		cachedButtons = list
-	end
-
-	local function findButton(words)
-		scan(false)
-		for _, entry in ipairs(cachedButtons) do
-			if entry.object and entry.object.Parent then
-				for _, word in ipairs(words) do
-					local key = string.lower(word)
-					if string.find(entry.name, key, 1, true)
-						or string.find(entry.text, key, 1, true) then
-						return entry.object, entry.pos
-					end
-				end
-			end
-		end
-		return nil, nil
-	end
-
-	------------------------------------------------------------
-	-- INPUT HELPERS
-	------------------------------------------------------------
 	local function releaseAll()
 		pcall(function()
-			VIM:SendMouseButtonEvent(lastPoint.X, lastPoint.Y, 0, false, game, 1)
+			VIM:SendMouseButtonEvent(lastPt.X, lastPt.Y, 0, false, game, 1)
 			VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game)
 		end)
 	end
 
-	local function clickPoint(point, hold)
-		if not point then return false end
-		lastPoint = point
-		local ok = pcall(function()
-			VIM:SendMouseButtonEvent(point.X, point.Y, 0, true, game, 1)
-			task.wait(hold or CFG.ClickHold)
-			VIM:SendMouseButtonEvent(point.X, point.Y, 0, false, game, 1)
+	local function tapScreen(pt, holdSec)
+		local target = pt or lastPt
+		lastPt = target
+		pcall(function()
+			VIM:SendMouseButtonEvent(target.X, target.Y, 0, true, game, 1)
 		end)
-		return ok
-	end
-
-	local function clickButton(words)
-		local button, point = findButton(words)
-		if not button or not point then return false end
-		return clickPoint(point, CFG.ClickHold)
+		task.wait(holdSec or 0.02)
+		pcall(function()
+			VIM:SendMouseButtonEvent(target.X, target.Y, 0, false, game, 1)
+		end)
 	end
 
 	local function tapE()
@@ -291,182 +103,173 @@ local success, err = pcall(function()
 		end)
 	end
 
-	local function waitWhileAlive(seconds, token)
-		local untilTime = os.clock() + seconds
-		while alive(token) and os.clock() < untilTime do
-			task.wait(0.04)
-		end
-	end
-
-	------------------------------------------------------------
-	-- MINIGAME: "หมุน" BUTTON
-	------------------------------------------------------------
-	local function reelOnce()
-		local button, point = findButton(CFG.ReelWords)
-		if not button or not point then
-			status.Text = "STATUS: REEL BUTTON NOT FOUND"
-			status.TextColor3 = Color3.fromRGB(245, 185, 95)
-			return false
-		end
-		clickPoint(point, CFG.ReelHold)
-		return true
-	end
-
-	local function reelLoop(token, duration)
-		local endAt = os.clock() + duration
-		while alive(token) and os.clock() < endAt and CFG.AutoReel do
-			reelOnce()
-			task.wait(speeds[speedMode].interval)
-		end
-	end
-
-	------------------------------------------------------------
-	-- FISHING LOOP
-	------------------------------------------------------------
-	local function fishingLoop(token)
-		while alive(token) do
-			status.Text = "STATUS: BOTTOM WAIT"
-			status.TextColor3 = Color3.fromRGB(120, 210, 255)
-
-			if CFG.AutoCast then
-				clickButton(CFG.CastWords)
-			end
-
-			-- รอนิ่งตามสไตล์ตกน้ำดินโดยไม่ไปกวนเหยื่อ
-			waitWhileAlive(CFG.CastWait, token)
-			if not alive(token) then break end
-
-			if CFG.AutoHook then
-				local hooked = clickButton(CFG.HookWords)
-				if not hooked and CFG.AutoE then
-					tapE()
-				end
-			elseif CFG.AutoE then
-				tapE()
-			end
-
-			if CFG.AutoShake then
-				for _ = 1, CFG.ShakeCount do
-					if not alive(token) then break end
-					if not clickButton(CFG.ShakeWords) then
-						tapE()
-					end
-					waitWhileAlive(CFG.ShakeGap, token)
-				end
-			end
-
-			if not alive(token) then break end
-
-			status.Text = "STATUS: MINIGAME / REEL"
-			status.TextColor3 = Color3.fromRGB(110, 230, 155)
-
-			local started = os.clock()
-			local maxPhase = 30
-			local missedCount = 0
-			while alive(token) and os.clock() - started < maxPhase do
-				local reelButton = findButton(CFG.ReelWords)
-				if not reelButton then
-					missedCount += 1
-					if missedCount >= 3 then break end
-					waitWhileAlive(0.12, token)
-				else
-					missedCount = 0
-					if CFG.AutoReel then
-						reelLoop(token, 0.75)
+	local function findSpecificButton(words)
+		local guiCount = 0
+		for _, obj in ipairs(pg:GetDescendants()) do
+			guiCount += 1
+			if guiCount > 450 then break end
+			if not obj:IsDescendantOf(sg) and obj:IsA("GuiButton") and obj.Visible then
+				local sz = obj.AbsoluteSize
+				if sz.X >= 14 and sz.Y >= 14 then
+					local n = string.lower(obj.Name)
+					local t = ""
+					if obj:IsA("TextButton") then
+						t = string.lower(obj.Text)
 					else
-						waitWhileAlive(0.1, token)
+						local lbl = obj:FindFirstChildWhichIsA("TextLabel", true)
+						if lbl then t = string.lower(lbl.Text) end
+					end
+					for _, w in ipairs(words) do
+						local kw = string.lower(w)
+						if string.find(n, kw, 1, true) or string.find(t, kw, 1, true) then
+							return obj, obj.AbsolutePosition + (sz * 0.5)
+						end
 					end
 				end
 			end
+		end
+		return nil, nil
+	end
 
-			if CFG.AutoE and alive(token) then
-				tapE()
-			end
+	-- 1. โยนเบ็ดทันทีเมื่อเริ่ม + โยนใหม่ทันที
+	local function castRodNow(id)
+		if not active(id) then return end
+		local _, castPt = findSpecificButton({ "cast", "throw", "โยน", "ตกปลา" })
+		local primaryPt = castPt or getPt(0.89, 0.78)
+		local altPt = getPt(0.50, 0.65)
 
-			waitWhileAlive(0.25, token)
+		tapScreen(primaryPt, 0.12)
+		if not active(id) then return end
+		if not castPt then
+			tapScreen(altPt, 0.08)
 		end
 	end
 
-	------------------------------------------------------------
-	-- BUTTON EVENTS
-	------------------------------------------------------------
-	startBtn.MouseButton1Click:Connect(function()
+	-- 2. ตรวจจับเวลาปลากินเบ็ด
+	local function waitForBite(id, maxWait)
+		local elapsed = 0
+		local limit = maxWait or 4.5
+		while active(id) and elapsed < limit do
+			local hookBtn = findSpecificButton({ "hook", "strike", "วัด", "เกี่ยว", "ดึงขึ้น", "bite", "กิน" })
+			local reelBtn = findSpecificButton({ "หมุน", "reel", "spin", "pull", "รอก" })
+			if hookBtn or reelBtn then
+				return true
+			end
+			elapsed += task.wait(0.05)
+		end
+		return active(id)
+	end
+
+	-- 3. เกี่ยวปลา/วัดเบ็ดอัตโนมัติ
+	local function autoHookFish(id)
+		if not active(id) then return end
+		local _, hookPt = findSpecificButton({ "hook", "strike", "วัด", "เกี่ยว", "ยกคัน", "ดึงขึ้น" })
+		local targetPt = hookPt or getPt(0.89, 0.78)
+
+		tapScreen(targetPt, 0.025)
+		tapE()
+		task.wait(0.04)
+		if active(id) then
+			tapScreen(targetPt, 0.02)
+			tapE()
+		end
+	end
+
+	-- 4 & 5. หมุนรอกตามจังหวะและควบคุมมินิเกม
+	local function runReelAndMinigame(id)
+		local startClock = os.clock()
+		local phaseLimit = 28
+
+		while active(id) and (os.clock() - startClock) < phaseLimit do
+			local _, reelPt = findSpecificButton({ "หมุน", "reel", "spin", "pull", "รอก" })
+			local targetPt = reelPt or getPt(0.89, 0.78)
+
+			for _ = 1, 8 do
+				if not active(id) then break end
+				tapScreen(targetPt, 0.014)
+				task.wait(fastMode and 0.014 or 0.032)
+			end
+			if not active(id) then break end
+			task.wait(0.05)
+
+			local stillSpinning = findSpecificButton({ "หมุน", "reel", "spin", "pull", "รอก" })
+			if not stillSpinning and (os.clock() - startClock) > 1.2 then
+				break
+			end
+		end
+	end
+
+	-- 6. ตรวจจับเมื่อจับปลาสำเร็จและเตรียมโยนใหม่ทันที
+	local function handleAutoCatch(id)
+		if not active(id) then return end
+		tapE()
+		local _, claimPt = findSpecificButton({ "claim", "ok", "confirm", "รับ", "ตกลง", "ยืนยัน", "เก็บ" })
+		if claimPt then
+			tapScreen(claimPt, 0.03)
+		end
+		task.wait(0.12)
+	end
+
+	local function startMainLoop(id)
+		while active(id) do
+			castRodNow(id)
+			if not active(id) then break end
+
+			waitForBite(id, 4.5)
+			if not active(id) then break end
+
+			autoHookFish(id)
+			if not active(id) then break end
+
+			runReelAndMinigame(id)
+			if not active(id) then break end
+
+			handleAutoCatch(id)
+		end
+		releaseAll()
+	end
+
+	bS.MouseButton1Click:Connect(function()
 		running = not running
-		runToken += 1
-		local token = runToken
+		runId += 1
+		local myId = runId
 
 		if not running then
 			releaseAll()
-			startBtn.Text = "START"
-			startBtn.BackgroundColor3 = Color3.fromRGB(25, 125, 75)
-			status.Text = "STATUS: STOPPED"
-			status.TextColor3 = Color3.fromRGB(235, 180, 100)
+			bS.Text = "เริ่ม"
+			bS.BackgroundColor3 = Color3.fromRGB(26, 128, 80)
 			return
 		end
 
-		startBtn.Text = "STOP"
-		startBtn.BackgroundColor3 = Color3.fromRGB(155, 45, 50)
-		status.Text = "STATUS: RUNNING"
-		status.TextColor3 = Color3.fromRGB(110, 230, 155)
+		releaseAll()
+		bS.Text = "หยุด"
+		bS.BackgroundColor3 = Color3.fromRGB(150, 50, 55)
 
 		task.spawn(function()
-			local okRun, message = pcall(function()
-				fishingLoop(token)
-			end)
-			if not okRun then
-				warn("PPPX NAKLA ERROR: " .. tostring(message))
-			end
-			if token == runToken then
+			startMainLoop(myId)
+			if myId == runId then
 				running = false
 				releaseAll()
-				startBtn.Text = "START"
-				startBtn.BackgroundColor3 = Color3.fromRGB(25, 125, 75)
-				status.Text = "STATUS: READY"
+				bS.Text = "เริ่ม"
+				bS.BackgroundColor3 = Color3.fromRGB(26, 128, 80)
 			end
 		end)
 	end)
 
-	speedBtn.MouseButton1Click:Connect(function()
-		speedMode += 1
-		if speedMode > 4 then speedMode = 1 end
-		speedBtn.Text = "REEL SPEED: " .. speeds[speedMode].name
-		speedBtn.BackgroundColor3 = speedMode >= 3
-			and Color3.fromRGB(145, 85, 35)
-			or Color3.fromRGB(65, 75, 100)
-	end)
-
-	manualReel.MouseButton1Click:Connect(function()
-		reelOnce()
-	end)
-
-	manualE.MouseButton1Click:Connect(function()
-		tapE()
-	end)
-
-	hideBtn.MouseButton1Click:Connect(function()
-		panel.Visible = false
-		openBtn.Visible = true
-	end)
-
-	openBtn.MouseButton1Click:Connect(function()
-		panel.Visible = true
-		openBtn.Visible = false
-	end)
-
-	closeBtn.MouseButton1Click:Connect(function()
-		running = false
-		runToken += 1
+	bH.MouseButton1Click:Connect(function()
 		releaseAll()
-		gui:Destroy()
+		bS.Visible = false
+		bH.Visible = false
+		bO.Visible = true
 	end)
 
-	gui.Destroying:Connect(function()
-		running = false
-		runToken += 1
-		releaseAll()
+	bO.MouseButton1Click:Connect(function()
+		bS.Visible = true
+		bH.Visible = true
+		bO.Visible = false
 	end)
 end)
 
-if not success then
-	warn("PPPX NAKLA STARTUP ERROR: " .. tostring(err))
+if not ok then
+	warn("PPPX NAKLA V2 TH UI ERROR: " .. tostring(err))
 end
