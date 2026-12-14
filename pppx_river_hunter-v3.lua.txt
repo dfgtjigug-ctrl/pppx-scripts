@@ -1,11 +1,11 @@
--- PPPX NAKLA V2 - นักล่าแห่งสายน้ำ (EXHAUST FIRST THEN FAST PULL - TH UI - ALL IN ONE)
+-- PPPX NAKLA V2 - นักล่าแห่งสายน้ำ (FROM CLIP 02:03 - EXHAUST THEN FAST PULL - TH UI)
 local ok, err = pcall(function()
 	local Players = game:GetService("Players")
 	local VIM = game:GetService("VirtualInputManager")
 	local lp = Players.LocalPlayer
 	local pg = lp:WaitForChild("PlayerGui")
 
-	local GUI_NAME = "PPPX_NAKLA_V2_EXHAUST_PULL_TH"
+	local GUI_NAME = "PPPX_NAKLA_V2_CLIP_TH"
 	if pg:FindFirstChild(GUI_NAME) then
 		pg[GUI_NAME]:Destroy()
 	end
@@ -116,7 +116,7 @@ local ok, err = pcall(function()
 		end)
 	end
 
-	-- ค้นหาปุ่มเฉพาะจุดแบบจำกัดจำนวนองค์ประกอบ ไม่กวาดซ้ำถี่เกินไป
+	-- ค้นหาปุ่มเฉพาะจุดแบบจำกัดจำนวน ไม่สแกนกวาดทั้งหน้าจอซ้ำๆ
 	local function findButtonByWords(words)
 		local count = 0
 		for _, obj in ipairs(pg:GetDescendants()) do
@@ -149,20 +149,13 @@ local ok, err = pcall(function()
 	local function castRodNow(id)
 		if not active(id) then return end
 		local _, castPt = findButtonByWords({ "cast", "throw", "โยน", "ตกปลา" })
-		if castPt then
-			tapPt(castPt, 0.14)
-			return
-		end
-		tapPt(getPt(0.88, 0.85), 0.14)
-		if active(id) then
-			tapPt(getPt(0.50, 0.65), 0.08)
-		end
+		tapPt(castPt or getPt(0.88, 0.85), 0.14)
 	end
 
-	-- 2. Auto Bite: รอสายลงน้ำและตรวจจับตอนปลากินเบ็ด
+	-- 2. Auto Bite: รอสายลงน้ำและดักตอนปุ่มลูกศรสีแดง / ปุ่มหมุนเด้งขึ้น
 	local function waitForBite(id, maxWait)
 		local elapsed = 0
-		local limit = maxWait or 5.0
+		local limit = maxWait or 4.5
 		while active(id) and elapsed < limit do
 			local hookBtn = findButtonByWords({ "hook", "strike", "วัด", "เกี่ยว", "ดึงขึ้น", "bite", "กิน" })
 			local reelBtn = findButtonByWords({ "หมุน", "reel", "spin", "pull", "รอก" })
@@ -174,56 +167,53 @@ local ok, err = pcall(function()
 		return active(id)
 	end
 
-	-- 3. Auto Hook: วัด/เกี่ยวปลาแบบนิ่มๆ ไม่กระชากพรวดให้สายขาด
+	-- 3. Auto Hook: วัดเบ็ดนิ่มๆ ตอนปุ่ม/จังหวะขึ้น
 	local function autoHookFish(id)
 		if not active(id) then return end
 		local _, hookPt = findButtonByWords({ "hook", "strike", "วัด", "เกี่ยว", "ยกคัน", "ดึงขึ้น" })
 		local targetPt = hookPt or getPt(0.88, 0.85)
-
 		tapPt(targetPt, 0.025)
 		tapE()
-		task.wait(0.06)
+		task.wait(0.05)
 	end
 
-	-- 4 & 5. ให้ปลาหมดแรงก่อน แล้วค่อยดึงเร็วๆ (Exhaust First -> Fast Pull)
+	-- 4 & 5. ให้ปลาหมดแรงก่อน แล้วค่อยดึงเร็วๆ ตรงปุ่มวงกลมมุมขวาล่าง
 	local function exhaustFishThenFastPull(id)
 		local startClock = os.clock()
 		local pullPt = getPt(0.88, 0.85)
 
-		-- เฟส 1: ช่วงปลาดิ้น/สู้แรง ให้ปลาหมดแรงก่อน (ประคองผ่อนเป็นจังหวะ ไม่ฝืนกระชาก)
-		local exhaustDuration = 11.0
+		-- ช่วงแรกให้ปลาหมดแรงก่อน ประคองเบาๆ ไม่ฝืนดึงสวนแรงปลา
+		local exhaustDuration = 9.0
 		while active(id) and (os.clock() - startClock) < exhaustDuration do
 			local _, reelPt = findButtonByWords({ "หมุน", "reel", "spin", "pull", "รอก" })
 			pullPt = reelPt or pullPt
-
-			-- แตะประคองเบาๆ สั้นๆ แล้วผ่อนให้ปลาใช้แรงดิ้นเองจนหมดแรง
 			tapPt(pullPt, 0.014)
-			task.wait(0.18)
+			task.wait(0.16)
 		end
 
 		if not active(id) then return end
 
-		-- เฟส 2: ปลาเริ่มหมดแรงแล้ว -> เร่งดึงเร็วๆ ตรงปุ่มวงกลมมุมขวาล่างให้ขึ้นฝั่งไว
+		-- ช่วงหลังปลาเริ่มหมดแรงแล้ว -> เร่งหมุน/ดึงเร็วๆ รัวๆ ที่ปุ่มวงกลมมุมขวาล่าง
 		local fastStart = os.clock()
 		while active(id) and (os.clock() - fastStart) < 12.0 do
 			local reelBtn, reelPt = findButtonByWords({ "หมุน", "reel", "spin", "pull", "รอก", "ดึงขึ้น" })
 			local targetPt = reelPt or pullPt
 
-			for _ = 1, 12 do
+			for _ = 1, 14 do
 				if not active(id) then break end
-				tapPt(targetPt, 0.012)
-				task.wait(0.010)
+				tapPt(targetPt, 0.011)
+				task.wait(0.009)
 			end
 			if not active(id) then break end
-			task.wait(0.02)
+			task.wait(0.015)
 
-			if not reelBtn and (os.clock() - fastStart) > 2.0 then
+			if not reelBtn and (os.clock() - fastStart) > 2.2 then
 				break
 			end
 		end
 	end
 
-	-- 6. Auto Catch + Auto Recast: จับสำเร็จแล้วเคลียร์และโยนใหม่ทันที
+	-- 6. Auto Catch + Auto Recast: จับเสร็จแล้วเคลียร์และโยนใหม่ทันที
 	local function handleCatchAndRecast(id)
 		if not active(id) then return end
 		tapE()
@@ -231,7 +221,7 @@ local ok, err = pcall(function()
 		if claimPt then
 			tapPt(claimPt, 0.03)
 		end
-		task.wait(0.12)
+		task.wait(0.10)
 	end
 
 	local function mainLoop(id)
@@ -239,7 +229,7 @@ local ok, err = pcall(function()
 			castRodNow(id)
 			if not active(id) then break end
 
-			waitForBite(id, 5.0)
+			waitForBite(id, 4.5)
 			if not active(id) then break end
 
 			autoHookFish(id)
@@ -295,5 +285,5 @@ local ok, err = pcall(function()
 end)
 
 if not ok then
-	warn("PPPX NAKLA V2 EXHAUST PULL TH ERROR: " .. tostring(err))
+	warn("PPPX NAKLA V2 CLIP TH ERROR: " .. tostring(err))
 end
