@@ -1,14 +1,60 @@
--- PPPX NAKLA V2 - นักล่าแห่งสายน้ำ (FROM CLIP 02:03 - EXHAUST THEN FAST PULL - TH UI)
+-- PPPX NAKLA V2 - นักล่าแห่งสายน้ำ (ALL-CLIPS MINIGAME TUNED - EXHAUST THEN FAST PULL - TH UI)
 local ok, err = pcall(function()
 	local Players = game:GetService("Players")
 	local VIM = game:GetService("VirtualInputManager")
 	local lp = Players.LocalPlayer
 	local pg = lp:WaitForChild("PlayerGui")
 
-	local GUI_NAME = "PPPX_NAKLA_V2_CLIP_TH"
+	local GUI_NAME = "PPPX_NAKLA_V2_ALL_CLIPS_TH"
 	if pg:FindFirstChild(GUI_NAME) then
 		pg[GUI_NAME]:Destroy()
 	end
+
+	-------------------------------------------------------------------------
+	-- ปรับจูนจังหวะมินิเกมจากคลิปได้ตรงนี้
+	-------------------------------------------------------------------------
+	local CFG = {
+		MaxGuiScanNodes = 320,            -- จำกัดโหนดที่ตรวจจับต่อรอบ ไม่สแกนกวาดทั้งจอ
+		MinButtonSize = Vector2.new(16, 16),
+
+		CastHoldSec = 0.14,
+		BottomWaitMaxSec = 5.0,
+		BitePollInterval = 0.05,
+
+		HookTapHoldSec = 0.025,
+		HookKeyHoldSec = 0.018,
+		PostHookWaitSec = 0.04,
+
+		-- เฟส 1: ประคองให้ปลาหมดแรงก่อน (ไม่ฝืนดึงสวนแรงปลาช่วงต้น)
+		ExhaustDurationSec = 9.0,
+		ExhaustTapHoldSec = 0.014,
+		ExhaustTapGap = 0.16,
+		ExhaustSteerHoldSec = 0.02,
+
+		-- เฟส 2: เร่งดึงเร็วๆ หลังปลาเริ่มหมดแรง
+		FastPullDurationSec = 13.0,
+		FastBurstCount = 16,
+		FastTapHoldSec = 0.011,
+		FastTapInterval = 0.008,
+		FastMidTapEvery = 5,
+		FastMidTapHoldSec = 0.010,
+		FastCycleGapSec = 0.012,
+		FastMinBeforeExitSec = 2.2,
+
+		CatchTapHoldSec = 0.03,
+		RecastDelaySec = 0.10,
+
+		-- พิกัดสำรองอิงสัดส่วนหน้าจอจริง (ปุ่มวงกลม/ปุ่มลูกศรโซนล่างขวา + กลางมินิเกม)
+		ActionBtnRatio = Vector2.new(0.88, 0.85),
+		CenterMinigameRatio = Vector2.new(0.50, 0.62),
+	}
+
+	local KEYWORDS = {
+		Cast = { "cast", "throw", "โยน", "ตกปลา" },
+		BiteOrHook = { "hook", "strike", "วัด", "เกี่ยว", "ดึงขึ้น", "bite", "กิน", "ยกคัน" },
+		ReelOrPull = { "หมุน", "reel", "spin", "pull", "รอก", "ดึงขึ้น", "กระชาก" },
+		Catch = { "เก็บ", "claim", "ok", "confirm", "รับ", "ตกลง", "ยืนยัน" },
+	}
 
 	local sg = Instance.new("ScreenGui")
 	sg.Name = GUI_NAME
@@ -21,7 +67,7 @@ local ok, err = pcall(function()
 	local runId = 0
 	local lastPt = Vector2.new(880, 510)
 
-	-- UI ภาษาไทย: เริ่ม/หยุด + ซ่อนแยกอิสระ + เปิด PPPX
+	-- UI ภาษาไทย: ปุ่มเริ่ม/หยุด + ปุ่มซ่อนแยกอิสระ + ปุ่มเปิดคืน
 	local bS = Instance.new("TextButton")
 	bS.Name = "StartStopBtnTH"
 	bS.Size = UDim2.fromOffset(124, 42)
@@ -83,16 +129,18 @@ local ok, err = pcall(function()
 		return true
 	end
 
-	local function getPt(rx, ry)
+	local function getRatioPt(vecRatio)
 		local cam = workspace.CurrentCamera
 		local vp = cam and cam.ViewportSize or Vector2.new(1000, 600)
-		return Vector2.new(vp.X * rx, vp.Y * ry)
+		return Vector2.new(vp.X * vecRatio.X, vp.Y * vecRatio.Y)
 	end
 
 	local function releaseAll()
 		pcall(function()
 			VIM:SendMouseButtonEvent(lastPt.X, lastPt.Y, 0, false, game, 1)
 			VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+			VIM:SendKeyEvent(false, Enum.KeyCode.A, false, game)
+			VIM:SendKeyEvent(false, Enum.KeyCode.D, false, game)
 		end)
 	end
 
@@ -102,36 +150,39 @@ local ok, err = pcall(function()
 		pcall(function()
 			VIM:SendMouseButtonEvent(target.X, target.Y, 0, true, game, 1)
 		end)
-		task.wait(holdSec or 0.015)
+		task.wait(holdSec or 0.014)
 		pcall(function()
 			VIM:SendMouseButtonEvent(target.X, target.Y, 0, false, game, 1)
 		end)
 	end
 
-	local function tapE()
+	local function tapKey(keyCode, holdSec)
 		pcall(function()
-			VIM:SendKeyEvent(true, Enum.KeyCode.E, false, game)
-			task.wait(0.018)
-			VIM:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+			VIM:SendKeyEvent(true, keyCode, false, game)
+			task.wait(holdSec or 0.018)
+			VIM:SendKeyEvent(false, keyCode, false, game)
 		end)
 	end
 
-	-- ค้นหาปุ่มเฉพาะจุดแบบจำกัดจำนวน ไม่สแกนกวาดทั้งหน้าจอซ้ำๆ
 	local function findButtonByWords(words)
-		local count = 0
+		local scanned = 0
 		for _, obj in ipairs(pg:GetDescendants()) do
-			count += 1
-			if count > 360 then break end
+			scanned += 1
+			if scanned > CFG.MaxGuiScanNodes then
+				break
+			end
 			if not obj:IsDescendantOf(sg) and obj:IsA("GuiButton") and isShown(obj) then
 				local sz = obj.AbsoluteSize
-				if sz.X >= 16 and sz.Y >= 16 then
+				if sz.X >= CFG.MinButtonSize.X and sz.Y >= CFG.MinButtonSize.Y then
 					local n = string.lower(obj.Name)
 					local t = ""
 					if obj:IsA("TextButton") then
 						t = string.lower(obj.Text)
 					else
 						local lbl = obj:FindFirstChildWhichIsA("TextLabel", true)
-						if lbl then t = string.lower(lbl.Text) end
+						if lbl then
+							t = string.lower(lbl.Text)
+						end
 					end
 					for _, w in ipairs(words) do
 						local kw = string.lower(w)
@@ -145,83 +196,89 @@ local ok, err = pcall(function()
 		return nil, nil
 	end
 
-	-- 1. โยนเบ็ดทันทีเมื่อเริ่ม + โยนใหม่ทันที
+	-- 1. โยนเบ็ดหน้าดินทันทีเมื่อเริ่ม + โยนใหม่ทันที
 	local function castRodNow(id)
 		if not active(id) then return end
-		local _, castPt = findButtonByWords({ "cast", "throw", "โยน", "ตกปลา" })
-		tapPt(castPt or getPt(0.88, 0.85), 0.14)
+		local _, castPt = findButtonByWords(KEYWORDS.Cast)
+		tapPt(castPt or getRatioPt(CFG.ActionBtnRatio), CFG.CastHoldSec)
 	end
 
-	-- 2. Auto Bite: รอสายลงน้ำและดักตอนปุ่มลูกศรสีแดง / ปุ่มหมุนเด้งขึ้น
-	local function waitForBite(id, maxWait)
+	-- 2. ตรวจจับปลากินเบ็ด
+	local function waitForBite(id)
 		local elapsed = 0
-		local limit = maxWait or 4.5
-		while active(id) and elapsed < limit do
-			local hookBtn = findButtonByWords({ "hook", "strike", "วัด", "เกี่ยว", "ดึงขึ้น", "bite", "กิน" })
-			local reelBtn = findButtonByWords({ "หมุน", "reel", "spin", "pull", "รอก" })
+		while active(id) and elapsed < CFG.BottomWaitMaxSec do
+			local hookBtn = findButtonByWords(KEYWORDS.BiteOrHook)
+			local reelBtn = findButtonByWords(KEYWORDS.ReelOrPull)
 			if hookBtn or reelBtn then
 				return true
 			end
-			elapsed += task.wait(0.05)
+			elapsed += task.wait(CFG.BitePollInterval)
 		end
 		return active(id)
 	end
 
-	-- 3. Auto Hook: วัดเบ็ดนิ่มๆ ตอนปุ่ม/จังหวะขึ้น
+	-- 3. วัด/เกี่ยวปลาอัตโนมัติ
 	local function autoHookFish(id)
 		if not active(id) then return end
-		local _, hookPt = findButtonByWords({ "hook", "strike", "วัด", "เกี่ยว", "ยกคัน", "ดึงขึ้น" })
-		local targetPt = hookPt or getPt(0.88, 0.85)
-		tapPt(targetPt, 0.025)
-		tapE()
-		task.wait(0.05)
+		local _, hookPt = findButtonByWords(KEYWORDS.BiteOrHook)
+		tapPt(hookPt or getRatioPt(CFG.ActionBtnRatio), CFG.HookTapHoldSec)
+		tapKey(Enum.KeyCode.E, CFG.HookKeyHoldSec)
+		task.wait(CFG.PostHookWaitSec)
 	end
 
-	-- 4 & 5. ให้ปลาหมดแรงก่อน แล้วค่อยดึงเร็วๆ ตรงปุ่มวงกลมมุมขวาล่าง
-	local function exhaustFishThenFastPull(id)
+	-- 4 & 5. มินิเกม: ประคองให้ปลาหมดแรงก่อน แล้วค่อยเร่งดึงเร็วๆ
+	local function runMinigame(id)
 		local startClock = os.clock()
-		local pullPt = getPt(0.88, 0.85)
+		local pullPt = getRatioPt(CFG.ActionBtnRatio)
+		local midPt = getRatioPt(CFG.CenterMinigameRatio)
+		local dirToggle = false
 
-		-- ช่วงแรกให้ปลาหมดแรงก่อน ประคองเบาๆ ไม่ฝืนดึงสวนแรงปลา
-		local exhaustDuration = 9.0
-		while active(id) and (os.clock() - startClock) < exhaustDuration do
-			local _, reelPt = findButtonByWords({ "หมุน", "reel", "spin", "pull", "รอก" })
+		-- เฟส 1: ประคองให้ปลาหมดแรงก่อน
+		while active(id) and (os.clock() - startClock) < CFG.ExhaustDurationSec do
+			local _, reelPt = findButtonByWords(KEYWORDS.ReelOrPull)
 			pullPt = reelPt or pullPt
-			tapPt(pullPt, 0.014)
-			task.wait(0.16)
+
+			tapPt(pullPt, CFG.ExhaustTapHoldSec)
+			dirToggle = not dirToggle
+			tapKey(dirToggle and Enum.KeyCode.A or Enum.KeyCode.D, CFG.ExhaustSteerHoldSec)
+			task.wait(CFG.ExhaustTapGap)
 		end
 
 		if not active(id) then return end
 
-		-- ช่วงหลังปลาเริ่มหมดแรงแล้ว -> เร่งหมุน/ดึงเร็วๆ รัวๆ ที่ปุ่มวงกลมมุมขวาล่าง
+		-- เฟส 2: เร่งดึงเร็วๆ เมื่อปลาเริ่มหมดแรง
 		local fastStart = os.clock()
-		while active(id) and (os.clock() - fastStart) < 12.0 do
-			local reelBtn, reelPt = findButtonByWords({ "หมุน", "reel", "spin", "pull", "รอก", "ดึงขึ้น" })
+		while active(id) and (os.clock() - fastStart) < CFG.FastPullDurationSec do
+			local reelBtn, reelPt = findButtonByWords(KEYWORDS.ReelOrPull)
 			local targetPt = reelPt or pullPt
 
-			for _ = 1, 14 do
+			for i = 1, CFG.FastBurstCount do
 				if not active(id) then break end
-				tapPt(targetPt, 0.011)
-				task.wait(0.009)
+				tapPt(targetPt, CFG.FastTapHoldSec)
+				if i % CFG.FastMidTapEvery == 0 then
+					tapPt(midPt, CFG.FastMidTapHoldSec)
+				end
+				task.wait(CFG.FastTapInterval)
 			end
 			if not active(id) then break end
-			task.wait(0.015)
+			task.wait(CFG.FastCycleGapSec)
 
-			if not reelBtn and (os.clock() - fastStart) > 2.2 then
+			if not reelBtn and (os.clock() - fastStart) > CFG.FastMinBeforeExitSec then
 				break
 			end
 		end
 	end
 
-	-- 6. Auto Catch + Auto Recast: จับเสร็จแล้วเคลียร์และโยนใหม่ทันที
+	-- 6. เก็บปลา/ยืนยันแล้วโยนใหม่ทันที
 	local function handleCatchAndRecast(id)
 		if not active(id) then return end
-		tapE()
-		local _, claimPt = findButtonByWords({ "claim", "ok", "confirm", "รับ", "ตกลง", "ยืนยัน", "เก็บ" })
+		local _, claimPt = findButtonByWords(KEYWORDS.Catch)
 		if claimPt then
-			tapPt(claimPt, 0.03)
+			tapPt(claimPt, CFG.CatchTapHoldSec)
+		else
+			tapKey(Enum.KeyCode.E, CFG.HookKeyHoldSec)
 		end
-		task.wait(0.10)
+		task.wait(CFG.RecastDelaySec)
 	end
 
 	local function mainLoop(id)
@@ -229,13 +286,13 @@ local ok, err = pcall(function()
 			castRodNow(id)
 			if not active(id) then break end
 
-			waitForBite(id, 4.5)
+			waitForBite(id)
 			if not active(id) then break end
 
-			autoHookFish(id)
+			hookBottomFish(id)
 			if not active(id) then break end
 
-			exhaustFishThenFastPull(id)
+			runMinigame(id)
 			if not active(id) then break end
 
 			handleCatchAndRecast(id)
@@ -285,5 +342,5 @@ local ok, err = pcall(function()
 end)
 
 if not ok then
-	warn("PPPX NAKLA V2 CLIP TH ERROR: " .. tostring(err))
+	warn("PPPX NAKLA V2 ALL CLIPS TH ERROR: " .. tostring(err))
 end
